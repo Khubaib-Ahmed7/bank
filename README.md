@@ -194,37 +194,57 @@ BANKING_SYSTEM/
 ├── tests/
 │   └── test_logic.cpp      71 checks over all the banking rules
 └── src/
-    ├── helpers.h / .cpp    text, money, date, hashing, small maths
-    ├── data.h              all the structures, Account, Transaction, Loan, Bank
-    ├── rules.h / .cpp      every business rule as one small function
-    ├── storage.h / .cpp    file handling, load and save, id numbers, audit
-    ├── admin_ops.h / .cpp  the whole bank administration module
-    ├── atm_ops.h / .cpp    the whole atm customer module
-    ├── loan_ops.h / .cpp   loan apply, approve, reject and repay
-    ├── reports.h / .cpp    dashboard numbers, charts and the profit run
-    ├── receipt.h / .cpp    the printed slips
-    ├── gui_theme.h / .cpp  colours, rounding and fonts
-    ├── gui_widgets.h /.cpp our own cards, badges, bar chart and buttons
-    ├── gui_app.h / .cpp    screen state, the side menu and the page router
-    ├── gui_login.cpp       the welcome and both sign in screens
-    ├── gui_admin.cpp       all ten admin pages
-    ├── gui_atm.cpp         all nine atm screens
-    └── main.cpp            opens the window and runs the drawing loop
+    ├── main.cpp            opens the window and runs the drawing loop
+    │
+    ├── core/               things the whole project needs
+    │   ├── data.h          all the structures, Account, Transaction, Loan, Bank
+    │   ├── helpers.h/.cpp  text, money, date, hashing, small maths
+    │   └── rules.h/.cpp    every business rule as one small function
+    │
+    ├── storage/            the only folder that touches the disk
+    │   └── storage.h/.cpp  load and save, id numbers, the audit log
+    │
+    ├── bank/               the banking rules, no window code at all
+    │   ├── admin_ops.h/.cpp   the whole bank administration module
+    │   ├── atm_ops.h/.cpp     the whole atm customer module
+    │   ├── loan_ops.h/.cpp    loan apply, approve, reject and repay
+    │   ├── reports.h/.cpp     dashboard numbers, charts, the profit run
+    │   └── receipt.h/.cpp     the printed slips
+    │
+    └── gui/                everything you can see, and nothing else
+        ├── gui_theme.h/.cpp    colours, rounding and fonts
+        ├── gui_widgets.h/.cpp  our cards, badges, bar chart and buttons
+        ├── gui_app.h/.cpp      screen state, the side menu, the page router
+        ├── gui_login.cpp       the welcome and both sign in screens
+        ├── gui_admin.cpp       all ten admin pages
+        └── gui_atm.cpp         all nine atm screens
 ```
 
 ### The idea behind the layout
 
-The project is stacked in three layers, and each layer only talks to the one below it:
+The four folders **are** the four layers, and each layer only ever talks to the one
+below it. You can see this in any include line, because the path names the layer:
 
 ```
-  gui_*.cpp          draws things and reads clicks, changes nothing by itself
+  src/gui/         draws things and reads clicks, changes no data by itself
       ↓ calls
-  admin_ops / atm_ops / loan_ops / reports        the banking rules
+  src/bank/        every banking rule and calculation
       ↓ calls
-  storage.cpp        reads and writes the text files
+  src/storage/     turns each record into a line of text and back again
+      ↓ uses
+  src/core/        structures, helpers and the rule checks, used by everyone
 ```
 
-That is why the same `openAccount` function is used by the window **and** by the test program.
+```cpp
+// the top of src/gui/gui_admin.cpp, the folders tell you the whole story
+#include "bank/admin_ops.h"
+#include "core/rules.h"
+#include "storage/storage.h"
+```
+
+Nothing in `bank/` or `storage/` includes anything from `gui/`. That is why the same
+`openAccount` function is used by the window **and** by the test program, and why the
+test program builds without any window code at all.
 
 ### Style choices
 
