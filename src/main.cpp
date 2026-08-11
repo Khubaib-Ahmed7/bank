@@ -17,10 +17,10 @@
 
 #include "backends/imgui_impl_glfw.h"
 #include "backends/imgui_impl_opengl3.h"
-#include "gui_app.h"
-#include "gui_theme.h"
+#include "gui/gui_app.h"
+#include "gui/gui_theme.h"
 #include "imgui.h"
-#include "storage.h"
+#include "storage/storage.h"
 
 #include <GLFW/glfw3.h>
 

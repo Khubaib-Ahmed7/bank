@@ -17,14 +17,14 @@
 
 #include <string>
 
-#include "admin_ops.h"
-#include "atm_ops.h"
-#include "gui_app.h"
-#include "gui_theme.h"
-#include "gui_widgets.h"
-#include "helpers.h"
+#include "bank/admin_ops.h"
+#include "bank/atm_ops.h"
+#include "gui/gui_app.h"
+#include "gui/gui_theme.h"
+#include "gui/gui_widgets.h"
+#include "core/helpers.h"
 #include "imgui.h"
-#include "storage.h"
+#include "storage/storage.h"
 
 // paints the decorated left half of the sign in screens
 static void drawBrandSide(float width, float height, std::string caption) {

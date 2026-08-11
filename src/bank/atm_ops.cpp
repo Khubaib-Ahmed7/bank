@@ -28,14 +28,14 @@
 //   miniStatement        walks the list backwards and keeps the newest rows
 //   searchHistory        keeps only the rows that pass all the filters
 
-#include "atm_ops.h"
+#include "bank/atm_ops.h"
 
 #include <ctime>
 
-#include "helpers.h"
-#include "receipt.h"
-#include "rules.h"
-#include "storage.h"
+#include "core/helpers.h"
+#include "bank/receipt.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 // how many wrong pins are allowed before the card is blocked
 static const int MAX_WRONG_PINS = 3;

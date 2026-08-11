@@ -22,11 +22,11 @@
 //   otpLimit         returns fifty thousand rupees
 //   isCreditType     lists the transaction types that add money
 
-#include "rules.h"
+#include "core/rules.h"
 
 #include <cctype>
 
-#include "helpers.h"
+#include "core/helpers.h"
 
 Result good(std::string message) {
     Result r;

@@ -37,7 +37,7 @@
 #include <string>
 #include <vector>
 
-#include "data.h"
+#include "core/data.h"
 
 // the filters the customer history screen can apply at the same time
 struct HistoryFilter {

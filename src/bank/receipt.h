@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-#include "data.h"
+#include "core/data.h"
 
 std::string typeInWords(std::string type);
 std::string buildReceiptText(Account a, Transaction t, std::vector<NotePlan> notes);

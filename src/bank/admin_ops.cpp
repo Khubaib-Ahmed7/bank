@@ -23,11 +23,11 @@
 //   refillAtm            manager only, adds notes into the machine
 //   searchAccounts       loops the accounts and keeps the ones that match
 
-#include "admin_ops.h"
+#include "bank/admin_ops.h"
 
-#include "helpers.h"
-#include "rules.h"
-#include "storage.h"
+#include "core/helpers.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 Result adminLogin(Bank& bank, std::string username, std::string password) {
     if (trim(username) == "") return bad("please enter your username");

@@ -18,12 +18,12 @@
 //   rejectLoan           manager only, marks the application as rejected
 //   repayLoan            takes money from the account and reduces the loan
 
-#include "loan_ops.h"
+#include "bank/loan_ops.h"
 
-#include "admin_ops.h"
-#include "helpers.h"
-#include "rules.h"
-#include "storage.h"
+#include "bank/admin_ops.h"
+#include "core/helpers.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 // a longer loan is more risky for the bank so it costs a little more
 static double rateForMonths(int months) {

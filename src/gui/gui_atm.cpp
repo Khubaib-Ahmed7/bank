@@ -25,16 +25,16 @@
 #include <string>
 #include <vector>
 
-#include "atm_ops.h"
-#include "gui_app.h"
-#include "gui_theme.h"
-#include "gui_widgets.h"
-#include "helpers.h"
+#include "bank/atm_ops.h"
+#include "gui/gui_app.h"
+#include "gui/gui_theme.h"
+#include "gui/gui_widgets.h"
+#include "core/helpers.h"
 #include "imgui.h"
-#include "loan_ops.h"
-#include "receipt.h"
-#include "rules.h"
-#include "storage.h"
+#include "bank/loan_ops.h"
+#include "bank/receipt.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 // the dark strip along the top of every atm screen
 static void drawAtmHeader(AppState& app, std::string title) {

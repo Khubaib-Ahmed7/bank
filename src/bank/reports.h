@@ -29,7 +29,7 @@
 #include <string>
 #include <vector>
 
-#include "data.h"
+#include "core/data.h"
 
 // every number the dashboard needs, worked out in one pass
 struct BankSummary {

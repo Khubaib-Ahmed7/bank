@@ -20,15 +20,15 @@
 #include <cstdio>
 #include <string>
 
-#include "admin_ops.h"
-#include "atm_ops.h"
-#include "data.h"
-#include "helpers.h"
-#include "loan_ops.h"
-#include "receipt.h"
-#include "reports.h"
-#include "rules.h"
-#include "storage.h"
+#include "bank/admin_ops.h"
+#include "bank/atm_ops.h"
+#include "core/data.h"
+#include "core/helpers.h"
+#include "bank/loan_ops.h"
+#include "bank/receipt.h"
+#include "bank/reports.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 static int passedCount = 0;
 static int failedCount = 0;

@@ -19,19 +19,19 @@
 //   drawSideMenu    draws the dark menu strip on the left of the admin area
 //   drawApp         draws one whole frame and picks the right page
 
-#include "gui_app.h"
+#include "gui/gui_app.h"
 
 #include <cstring>
 
-#include "admin_ops.h"
-#include "atm_ops.h"
-#include "gui_theme.h"
-#include "gui_widgets.h"
-#include "helpers.h"
+#include "bank/admin_ops.h"
+#include "bank/atm_ops.h"
+#include "gui/gui_theme.h"
+#include "gui/gui_widgets.h"
+#include "core/helpers.h"
 #include "imgui.h"
-#include "loan_ops.h"
-#include "reports.h"
-#include "storage.h"
+#include "bank/loan_ops.h"
+#include "bank/reports.h"
+#include "storage/storage.h"
 
 void clearText(char* buffer, int size) {
     for (int i = 0; i < size; i++) buffer[i] = 0;

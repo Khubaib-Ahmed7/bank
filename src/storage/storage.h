@@ -52,7 +52,7 @@
 #include <string>
 #include <vector>
 
-#include "data.h"
+#include "core/data.h"
 
 // plain file helpers
 bool fileExists(std::string path);

@@ -36,7 +36,7 @@
 #include <string>
 #include <vector>
 
-#include "data.h"
+#include "core/data.h"
 
 // the pages of the app, we keep them as plain numbers to stay simple
 const int PAGE_WELCOME = 0;

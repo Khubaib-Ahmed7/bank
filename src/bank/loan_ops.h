@@ -27,7 +27,7 @@
 #include <string>
 #include <vector>
 
-#include "data.h"
+#include "core/data.h"
 
 double loanTotalPayable(Loan l);
 double loanMonthlyPayment(Loan l);

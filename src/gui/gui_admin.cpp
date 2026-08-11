@@ -27,18 +27,18 @@
 #include <string>
 #include <vector>
 
-#include "admin_ops.h"
-#include "atm_ops.h"
-#include "gui_app.h"
-#include "gui_theme.h"
-#include "gui_widgets.h"
-#include "helpers.h"
+#include "bank/admin_ops.h"
+#include "bank/atm_ops.h"
+#include "gui/gui_app.h"
+#include "gui/gui_theme.h"
+#include "gui/gui_widgets.h"
+#include "core/helpers.h"
 #include "imgui.h"
-#include "loan_ops.h"
-#include "receipt.h"
-#include "reports.h"
-#include "rules.h"
-#include "storage.h"
+#include "bank/loan_ops.h"
+#include "bank/receipt.h"
+#include "bank/reports.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 // the badge colour that goes with an account status word
 static unsigned int statusColour(std::string status) {

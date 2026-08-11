@@ -27,12 +27,12 @@
 //   endCardPanel     ends that child window
 //   spacerY          adds a vertical gap
 
-#include "gui_widgets.h"
+#include "gui/gui_widgets.h"
 
 #include <cstdio>
 
-#include "gui_theme.h"
-#include "helpers.h"
+#include "gui/gui_theme.h"
+#include "core/helpers.h"
 
 void spacerY(float height) {
     ImGui::Dummy(ImVec2(1.0f, height));

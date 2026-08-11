@@ -15,11 +15,11 @@
 //   writeReceiptFile   builds the receipt and saves it with a unique file name
 //   writeStatementFile builds the statement and saves it with a file name
 
-#include "receipt.h"
+#include "bank/receipt.h"
 
-#include "helpers.h"
-#include "rules.h"
-#include "storage.h"
+#include "core/helpers.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 // our printed slip is 46 characters wide, like a real till printer
 static const int SLIP_WIDTH = 46;

@@ -20,14 +20,14 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # the banking rules on their own, with no window code, so that both the app and
 # the test program can use exactly the same functions
 set(BANK_SOURCES
-    src/helpers.cpp
-    src/rules.cpp
-    src/storage.cpp
-    src/admin_ops.cpp
-    src/atm_ops.cpp
-    src/loan_ops.cpp
-    src/reports.cpp
-    src/receipt.cpp
+    src/core/helpers.cpp
+    src/core/rules.cpp
+    src/storage/storage.cpp
+    src/bank/admin_ops.cpp
+    src/bank/atm_ops.cpp
+    src/bank/loan_ops.cpp
+    src/bank/reports.cpp
+    src/bank/receipt.cpp
 )
 
 # find the glfw window library that is installed on this computer
@@ -39,12 +39,12 @@ find_package(OpenGL REQUIRED)
 set(NOVA_SOURCES
     src/main.cpp
     ${BANK_SOURCES}
-    src/gui_theme.cpp
-    src/gui_widgets.cpp
-    src/gui_app.cpp
-    src/gui_login.cpp
-    src/gui_admin.cpp
-    src/gui_atm.cpp
+    src/gui/gui_theme.cpp
+    src/gui/gui_widgets.cpp
+    src/gui/gui_app.cpp
+    src/gui/gui_login.cpp
+    src/gui/gui_admin.cpp
+    src/gui/gui_atm.cpp
 )
 
 # the dear imgui library files, we build them together with our own code

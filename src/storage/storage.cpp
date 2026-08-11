@@ -42,12 +42,12 @@
 //   addTransaction     makes a transaction row and saves it
 //   seedDemoData       creates the first staff, the atm cash and three customers
 
-#include "storage.h"
+#include "storage/storage.h"
 
 #include <cstdlib>
 #include <fstream>
 
-#include "helpers.h"
+#include "core/helpers.h"
 
 // the note lines we write at the top of every data file so it stays readable
 static const char* ACCOUNTS_HEADER =

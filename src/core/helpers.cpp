@@ -33,7 +33,7 @@
 //   makeId         prints a prefix and a number with leading zeros
 //   makeFolder     calls mkdir so the data folder always exists
 
-#include "helpers.h"
+#include "core/helpers.h"
 
 #include <cctype>
 #include <cstdio>

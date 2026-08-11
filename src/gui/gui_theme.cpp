@@ -13,7 +13,7 @@
 //   pushTextSize  asks imgui to draw the next text at a different size
 //   popTextSize   puts the text size back to normal
 
-#include "gui_theme.h"
+#include "gui/gui_theme.h"
 
 #include <cstdio>
 

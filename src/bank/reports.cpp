@@ -17,15 +17,15 @@
 //   nextProfitInDays  how many days until the first account becomes due again
 //   exportReportFile  writes the whole report as a text file in data reports
 
-#include "reports.h"
+#include "bank/reports.h"
 
 #include <cstdlib>
 #include <ctime>
 
-#include "admin_ops.h"
-#include "helpers.h"
-#include "rules.h"
-#include "storage.h"
+#include "bank/admin_ops.h"
+#include "core/helpers.h"
+#include "core/rules.h"
+#include "storage/storage.h"
 
 // the yearly profit rate our bank pays on a savings account
 static const double SAVINGS_RATE = 4.5;
