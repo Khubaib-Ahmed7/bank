@@ -1,0 +1,15 @@
+# the folder cmake makes when we build, it can always be made again
+build/
+
+# the records the program writes while it runs, we do not want our test data
+# ending up in the submission
+data/
+testdata/
+
+# things the operating system and the editors leave behind
+.DS_Store
+.vscode/
+.idea/
+compile_commands.json
+*.o
+*.out

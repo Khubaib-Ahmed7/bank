@@ -1,0 +1,235 @@
+// gui_login.cpp
+//
+// what this file does:
+// this file draws the three screens that come before anything else, the welcome
+// screen where you choose which side of the bank you want, the staff sign in
+// screen and the customer card and pin screen.
+//
+// the pin box uses the imgui password flag so the digits show as stars, which is
+// the hidden pin entry bonus feature from the project sheet.
+//
+// functions in this file:
+//   drawBrandSide       paints the tall coloured panel with the bank name on it
+//   centreBox           works out where to put a box so it sits in the middle
+//   drawWelcomePage     the first screen with the two big choices
+//   drawAdminLoginPage  the staff username and password screen
+//   drawAtmLoginPage    the customer account number and pin screen
+
+#include <string>
+
+#include "admin_ops.h"
+#include "atm_ops.h"
+#include "gui_app.h"
+#include "gui_theme.h"
+#include "gui_widgets.h"
+#include "helpers.h"
+#include "imgui.h"
+#include "storage.h"
+
+// paints the decorated left half of the sign in screens
+static void drawBrandSide(float width, float height, std::string caption) {
+    ImVec2 start = ImGui::GetCursorScreenPos();
+    ImDrawList* paint = ImGui::GetWindowDrawList();
+
+    // a soft top to bottom colour change makes the panel look designed
+    paint->AddRectFilledMultiColor(start, ImVec2(start.x + width, start.y + height),
+                                   hexColour32(COL_ACCENT, 0.95f),
+                                   hexColour32(COL_ACCENT, 0.95f),
+                                   hexColour32(0x2A1B5E, 1.0f),
+                                   hexColour32(0x2A1B5E, 1.0f));
+
+    // a few see through circles on top, this is only decoration
+    paint->AddCircleFilled(ImVec2(start.x + width * 0.75f, start.y + height * 0.22f),
+                           height * 0.16f, hexColour32(0xFFFFFF, 0.07f));
+    paint->AddCircleFilled(ImVec2(start.x + width * 0.25f, start.y + height * 0.78f),
+                           height * 0.22f, hexColour32(0xFFFFFF, 0.05f));
+    paint->AddCircle(ImVec2(start.x + width * 0.55f, start.y + height * 0.5f),
+                     height * 0.30f, hexColour32(0xFFFFFF, 0.10f), 0, 2.0f);
+
+    paint->AddText(ImGui::GetFont(), 44.0f, ImVec2(start.x + 46.0f, start.y + height * 0.36f),
+                   hexColour32(0xFFFFFF, 1.0f), "NOVA BANK");
+    paint->AddText(ImGui::GetFont(), TEXT_NORMAL,
+                   ImVec2(start.x + 48.0f, start.y + height * 0.36f + 54.0f),
+                   hexColour32(0xFFFFFF, 0.85f), caption.c_str());
+    paint->AddText(ImGui::GetFont(), TEXT_SMALL,
+                   ImVec2(start.x + 48.0f, start.y + height - 60.0f),
+                   hexColour32(0xFFFFFF, 0.6f), "banking system and atm simulation, focp project");
+
+    ImGui::Dummy(ImVec2(width, height));
+}
+
+// puts the cursor so that a box of this size sits in the middle of the area
+static void centreBox(float boxWidth, float boxHeight) {
+    ImVec2 area = ImGui::GetContentRegionAvail();
+
+    float padX = (area.x - boxWidth) / 2.0f;
+    float padY = (area.y - boxHeight) / 2.0f;
+    if (padX < 0.0f) padX = 0.0f;
+    if (padY < 0.0f) padY = 0.0f;
+
+    ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPosX() + padX, ImGui::GetCursorPosY() + padY));
+}
+
+void drawWelcomePage(AppState& app) {
+    ImVec2 whole = ImGui::GetContentRegionAvail();
+
+    float leftWidth = whole.x * 0.44f;
+    drawBrandSide(leftWidth, whole.y, "welcome, please choose where you want to go");
+
+    ImGui::SameLine(0.0f, 0.0f);
+
+    ImGui::BeginChild("welcomeright", ImVec2(0.0f, 0.0f), false);
+    centreBox(430.0f, 470.0f);
+
+    ImGui::BeginGroup();
+    ImGui::PushItemWidth(430.0f);
+
+    pushTextSize(TEXT_BIG);
+    ImGui::TextUnformatted("good day");
+    popTextSize();
+    dimText("this one program has both sides of the bank inside it");
+
+    spacerY(24.0f);
+
+    // the big choice buttons, one for staff and one for a customer
+    ImGui::PushStyleColor(ImGuiCol_Button, hexColour(COL_ACCENT, 1.0f));
+    if (bigButton("bank administration", 430.0f, 76.0f)) goToPage(app, PAGE_ADMIN_LOGIN);
+    ImGui::PopStyleColor();
+    dimText("open accounts, run the counter, approve loans and see reports");
+
+    spacerY(16.0f);
+
+    if (ghostButton("atm customer machine", 430.0f, 76.0f)) goToPage(app, PAGE_ATM_LOGIN);
+    dimText("withdraw, deposit, transfer, mini statement and change pin");
+
+    spacerY(26.0f);
+    ImGui::Separator();
+    spacerY(10.0f);
+
+    // we show the demo logins so the marker can try the app straight away
+    sectionLabel("demo logins for testing");
+    dimText("staff manager    admin / admin123");
+    dimText("staff teller     teller / teller123");
+    dimText("customer card    1000001001 with pin 2468");
+
+    ImGui::PopItemWidth();
+    ImGui::EndGroup();
+    ImGui::EndChild();
+}
+
+void drawAdminLoginPage(AppState& app) {
+    ImVec2 whole = ImGui::GetContentRegionAvail();
+
+    float leftWidth = whole.x * 0.44f;
+    drawBrandSide(leftWidth, whole.y, "bank administration console");
+
+    ImGui::SameLine(0.0f, 0.0f);
+
+    ImGui::BeginChild("adminloginright", ImVec2(0.0f, 0.0f), false);
+    centreBox(400.0f, 420.0f);
+
+    ImGui::BeginGroup();
+    ImGui::PushItemWidth(400.0f);
+
+    pushTextSize(TEXT_BIG);
+    ImGui::TextUnformatted("staff sign in");
+    popTextSize();
+    dimText("please use the username your manager gave you");
+
+    spacerY(18.0f);
+
+    labelledInput("username", "", app.adminUser, 64);
+    spacerY(8.0f);
+    labelledPassword("password", "the letters stay hidden while you type", app.adminPass, 64);
+
+    spacerY(18.0f);
+
+    // pressing enter should work the same as clicking the button
+    bool pressedEnter = ImGui::IsKeyPressed(ImGuiKey_Enter);
+
+    if (bigButton("sign in", 400.0f, 46.0f) || pressedEnter) {
+        Result r = adminLogin(app.bank, app.adminUser, app.adminPass);
+        sayResult(app, r);
+
+        if (r.ok) {
+            clearText(app.adminPass, 64);
+            goToPage(app, PAGE_ADMIN_DASHBOARD);
+        }
+    }
+
+    spacerY(8.0f);
+    if (ghostButton("back to the welcome screen", 400.0f, 40.0f)) goToPage(app, PAGE_WELCOME);
+
+    ImGui::PopItemWidth();
+    ImGui::EndGroup();
+    ImGui::EndChild();
+}
+
+void drawAtmLoginPage(AppState& app) {
+    ImVec2 whole = ImGui::GetContentRegionAvail();
+
+    float leftWidth = whole.x * 0.44f;
+    drawBrandSide(leftWidth, whole.y, "atm customer machine");
+
+    ImGui::SameLine(0.0f, 0.0f);
+
+    ImGui::BeginChild("atmloginright", ImVec2(0.0f, 0.0f), false);
+    centreBox(400.0f, 520.0f);
+
+    ImGui::BeginGroup();
+    ImGui::PushItemWidth(400.0f);
+
+    pushTextSize(TEXT_BIG);
+    ImGui::TextUnformatted("insert your card");
+    popTextSize();
+    dimText("type your account number and your 4 digit pin");
+
+    spacerY(18.0f);
+
+    labelledInput("account number", "", app.atmAccount, 24);
+    spacerY(8.0f);
+    labelledPassword("pin", "3 wrong pins will lock the card", app.atmPin, 8);
+
+    spacerY(12.0f);
+
+    // a small number pad, it makes the app feel like a real cash machine
+    sectionLabel("number pad");
+    const char* keys[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "back"};
+
+    for (int i = 0; i < 12; i++) {
+        if (i % 3 != 0) ImGui::SameLine();
+
+        if (keypadButton(keys[i], 74.0f)) {
+            std::string pressed = keys[i];
+            std::string typed = app.atmPin;
+
+            if (pressed == "clear") {
+                typed = "";
+            } else if (pressed == "back") {
+                if (typed.size() > 0) typed = typed.substr(0, typed.size() - 1);
+            } else if (typed.size() < 4) {
+                typed = typed + pressed;
+            }
+            copyText(app.atmPin, 8, typed);
+        }
+    }
+
+    spacerY(16.0f);
+
+    bool pressedEnter = ImGui::IsKeyPressed(ImGuiKey_Enter);
+
+    if (bigButton("enter", 400.0f, 46.0f) || pressedEnter) {
+        Result r = atmLogin(app.bank, app.atmAccount, app.atmPin);
+        sayResult(app, r);
+
+        clearText(app.atmPin, 8);
+        if (r.ok) goToPage(app, PAGE_ATM_MENU);
+    }
+
+    spacerY(8.0f);
+    if (ghostButton("back to the welcome screen", 400.0f, 40.0f)) goToPage(app, PAGE_WELCOME);
+
+    ImGui::PopItemWidth();
+    ImGui::EndGroup();
+    ImGui::EndChild();
+}
