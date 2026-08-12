@@ -212,9 +212,8 @@ int countByType(Bank& bank, std::string type) {
 }
 
 Result runProfitForAll(Bank& bank) {
-    int me = currentAdminIndex(bank);
-    if (me < 0) return bad("please sign in first");
-    if (bank.admins[me].role != "Manager") return bad("only a manager can run the profit");
+    Result allowed = managerOnly(bank, "run the monthly profit");
+    if (!allowed.ok) return allowed;
 
     long today = dateToDays(todayStamp());
     int paidCount = 0;

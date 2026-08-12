@@ -42,6 +42,9 @@
 const int PAGE_WELCOME = 0;
 const int PAGE_ADMIN_LOGIN = 1;
 const int PAGE_ATM_LOGIN = 2;
+// the locked card help screen, it is before the sign in so a customer who
+// cannot get in any more can still reach it
+const int PAGE_ATM_HELP = 3;
 
 const int PAGE_ADMIN_DASHBOARD = 10;
 const int PAGE_ADMIN_ACCOUNTS = 11;
@@ -53,16 +56,17 @@ const int PAGE_ADMIN_ATM = 16;
 const int PAGE_ADMIN_STAFF = 17;
 const int PAGE_ADMIN_AUDIT = 18;
 const int PAGE_ADMIN_REPORTS = 19;
+const int PAGE_ADMIN_REQUESTS = 20;
 
-const int PAGE_ATM_MENU = 20;
-const int PAGE_ATM_BALANCE = 21;
-const int PAGE_ATM_WITHDRAW = 22;
-const int PAGE_ATM_DEPOSIT = 23;
-const int PAGE_ATM_TRANSFER = 24;
-const int PAGE_ATM_STATEMENT = 25;
-const int PAGE_ATM_PIN = 26;
-const int PAGE_ATM_LOAN = 27;
-const int PAGE_ATM_RECEIPT = 28;
+const int PAGE_ATM_MENU = 30;
+const int PAGE_ATM_BALANCE = 31;
+const int PAGE_ATM_WITHDRAW = 32;
+const int PAGE_ATM_DEPOSIT = 33;
+const int PAGE_ATM_TRANSFER = 34;
+const int PAGE_ATM_STATEMENT = 35;
+const int PAGE_ATM_PIN = 36;
+const int PAGE_ATM_LOAN = 37;
+const int PAGE_ATM_RECEIPT = 38;
 
 // one little message box that appears at the bottom right of the window
 struct Toast {
@@ -82,6 +86,16 @@ struct AppState {
     char adminPass[64];
     char atmAccount[24];
     char atmPin[8];
+
+    // the locked card help form on the atm side and the request the staff
+    // member has opened on the admin side
+    char helpAccount[24];
+    char helpCnic[20];
+    char helpPhone[20];
+    char helpReason[200];
+    std::string pickedRequest;
+    char requestReply[120];
+    bool requestOnlyNew;
 
     // the open new account form
     char newName[64];
@@ -174,6 +188,7 @@ void goToPage(AppState& app, int page);
 void drawWelcomePage(AppState& app);
 void drawAdminLoginPage(AppState& app);
 void drawAtmLoginPage(AppState& app);
+void drawAtmHelpPage(AppState& app);
 void drawAdminArea(AppState& app);
 void drawAtmArea(AppState& app);
 

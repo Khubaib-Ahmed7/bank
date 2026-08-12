@@ -144,6 +144,12 @@ double otpLimit() {
     return 50000.0;
 }
 
+double tellerCashLimit() {
+    // a real bank does not let a junior counter clerk hand over any amount they
+    // like, anything bigger has to be signed off by the manager
+    return 50000.0;
+}
+
 bool isCreditType(std::string transactionType) {
     return transactionType == "Deposit" || transactionType == "TransferIn" ||
            transactionType == "ProfitCredit" || transactionType == "LoanDisbursed" ||

@@ -31,6 +31,7 @@
 #include "imgui.h"
 #include "bank/loan_ops.h"
 #include "bank/reports.h"
+#include "bank/support_ops.h"
 #include "storage/storage.h"
 
 void clearText(char* buffer, int size) {
@@ -53,6 +54,7 @@ void startApp(AppState& app) {
     app.bank.nextTransactionNumber = 1;
     app.bank.nextLoanNumber = 1;
     app.bank.nextAuditNumber = 1;
+    app.bank.nextRequestNumber = 1;
     app.bank.loggedInAdmin = "";
     app.bank.loggedInAccount = "";
     app.bank.otpCode = "";
@@ -70,6 +72,14 @@ void startApp(AppState& app) {
     clearText(app.adminPass, 64);
     clearText(app.atmAccount, 24);
     clearText(app.atmPin, 8);
+
+    clearText(app.helpAccount, 24);
+    clearText(app.helpCnic, 20);
+    clearText(app.helpPhone, 20);
+    clearText(app.helpReason, 200);
+    app.pickedRequest = "";
+    clearText(app.requestReply, 120);
+    app.requestOnlyNew = true;
 
     clearText(app.newName, 64);
     clearText(app.newCnic, 20);
@@ -229,19 +239,27 @@ static void drawSideMenu(AppState& app) {
     spacerY(6.0f);
 
     // the page list, we keep the label and the page number side by side
-    const char* labels[10] = {"dashboard", "accounts", "open account", "counter desk",
-                              "transactions", "loans", "atm cash tray", "staff",
-                              "audit log", "reports"};
-    int pages[10] = {PAGE_ADMIN_DASHBOARD, PAGE_ADMIN_ACCOUNTS, PAGE_ADMIN_OPEN,
+    const char* labels[11] = {"dashboard", "accounts", "open account", "counter desk",
+                              "transactions", "loans", "unlock requests", "atm cash tray",
+                              "staff", "audit log", "reports"};
+    int pages[11] = {PAGE_ADMIN_DASHBOARD, PAGE_ADMIN_ACCOUNTS, PAGE_ADMIN_OPEN,
                      PAGE_ADMIN_COUNTER, PAGE_ADMIN_TRANSACTIONS, PAGE_ADMIN_LOANS,
-                     PAGE_ADMIN_ATM, PAGE_ADMIN_STAFF, PAGE_ADMIN_AUDIT, PAGE_ADMIN_REPORTS};
+                     PAGE_ADMIN_REQUESTS, PAGE_ADMIN_ATM, PAGE_ADMIN_STAFF,
+                     PAGE_ADMIN_AUDIT, PAGE_ADMIN_REPORTS};
 
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 11; i++) {
         bool isCurrent = (app.page == pages[i]);
+
+        // a locked out customer is waiting for an answer, so that button is
+        // painted amber until a staff member has dealt with every request
+        bool ringing = (pages[i] == PAGE_ADMIN_REQUESTS && newRequestCount(app.bank) > 0);
 
         if (isCurrent) {
             ImGui::PushStyleColor(ImGuiCol_Button, hexColour(COL_ACCENT, 0.9f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hexColour(COL_ACCENT, 1.0f));
+        } else if (ringing) {
+            ImGui::PushStyleColor(ImGuiCol_Button, hexColour(COL_WARN, 0.85f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hexColour(COL_WARN, 1.0f));
         } else {
             ImGui::PushStyleColor(ImGuiCol_Button, hexColour(COL_PANEL, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hexColour(COL_PANEL_SOFT, 1.0f));
@@ -253,6 +271,12 @@ static void drawSideMenu(AppState& app) {
         // a small number badge on the loans button when applications are waiting
         if (pages[i] == PAGE_ADMIN_LOANS) {
             int waiting = pendingLoanCount(app.bank);
+            if (waiting > 0) text = text + "  (" + std::to_string(waiting) + ")";
+        }
+
+        // the same badge on the unlock requests button
+        if (pages[i] == PAGE_ADMIN_REQUESTS) {
+            int waiting = newRequestCount(app.bank);
             if (waiting > 0) text = text + "  (" + std::to_string(waiting) + ")";
         }
 
@@ -298,7 +322,9 @@ void drawApp(AppState& app) {
         drawAdminLoginPage(app);
     } else if (app.page == PAGE_ATM_LOGIN) {
         drawAtmLoginPage(app);
-    } else if (app.page >= PAGE_ADMIN_DASHBOARD && app.page <= PAGE_ADMIN_REPORTS) {
+    } else if (app.page == PAGE_ATM_HELP) {
+        drawAtmHelpPage(app);
+    } else if (app.page >= PAGE_ADMIN_DASHBOARD && app.page <= PAGE_ADMIN_REQUESTS) {
         // if the session was lost we go back to the sign in screen
         if (currentAdminIndex(app.bank) < 0) {
             app.page = PAGE_ADMIN_LOGIN;

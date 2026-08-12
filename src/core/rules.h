@@ -21,6 +21,7 @@
 //   dailyLimit        how much an account may take out in one day
 //   isAccountUsable   true only when the account status is active
 //   otpLimit          the transfer amount above which an otp is needed
+//   tellerCashLimit   the most cash a teller may pay out without a manager
 //   isCreditType      true when a transaction type brings money in
 
 #ifndef RULES_H
@@ -43,6 +44,7 @@ double minimumBalance(std::string accountType);
 double dailyLimit(std::string accountType);
 bool isAccountUsable(Account a);
 double otpLimit();
+double tellerCashLimit();
 bool isCreditType(std::string transactionType);
 
 #endif

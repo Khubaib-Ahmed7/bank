@@ -14,11 +14,13 @@
 //   drawWelcomePage     the first screen with the two big choices
 //   drawAdminLoginPage  the staff username and password screen
 //   drawAtmLoginPage    the customer account number and pin screen
+//   drawAtmHelpPage     the form a locked out customer sends to the bank staff
 
 #include <string>
 
 #include "bank/admin_ops.h"
 #include "bank/atm_ops.h"
+#include "bank/support_ops.h"
 #include "gui/gui_app.h"
 #include "gui/gui_theme.h"
 #include "gui/gui_widgets.h"
@@ -154,6 +156,16 @@ void drawAdminLoginPage(AppState& app) {
         if (r.ok) {
             clearText(app.adminPass, 64);
             goToPage(app, PAGE_ADMIN_DASHBOARD);
+
+            // the staff member is told about locked out customers the moment
+            // they sign in, they should not have to go looking for them
+            int waiting = newRequestCount(app.bank);
+            if (waiting == 1) {
+                sayMessage(app, "1 customer is locked out and waiting for help", false);
+            } else if (waiting > 1) {
+                sayMessage(app, std::to_string(waiting) +
+                                    " customers are locked out and waiting for help", false);
+            }
         }
     }
 
@@ -223,11 +235,113 @@ void drawAtmLoginPage(AppState& app) {
         sayResult(app, r);
 
         clearText(app.atmPin, 8);
-        if (r.ok) goToPage(app, PAGE_ATM_MENU);
+        if (r.ok) {
+            goToPage(app, PAGE_ATM_MENU);
+        } else {
+            // the sign in failed, so the help form is filled in with the number
+            // they already typed in case the card turns out to be locked
+            copyText(app.helpAccount, 24, trim(app.atmAccount));
+        }
     }
 
     spacerY(8.0f);
+
+    // the way out for a customer whose card has been blocked, without this the
+    // three wrong pin rule leaves them with nothing they can do
+    ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_WARN, 1.0f));
+    if (ghostButton("my card is locked, contact the bank", 400.0f, 40.0f)) {
+        goToPage(app, PAGE_ATM_HELP);
+    }
+    ImGui::PopStyleColor();
+
+    spacerY(8.0f);
     if (ghostButton("back to the welcome screen", 400.0f, 40.0f)) goToPage(app, PAGE_WELCOME);
+
+    ImGui::PopItemWidth();
+    ImGui::EndGroup();
+    ImGui::EndChild();
+}
+
+void drawAtmHelpPage(AppState& app) {
+    ImVec2 whole = ImGui::GetContentRegionAvail();
+
+    float leftWidth = whole.x * 0.44f;
+    drawBrandSide(leftWidth, whole.y, "locked card help desk");
+
+    ImGui::SameLine(0.0f, 0.0f);
+
+    ImGui::BeginChild("atmhelpright", ImVec2(0.0f, 0.0f), false);
+    centreBox(430.0f, 620.0f);
+
+    ImGui::BeginGroup();
+    ImGui::PushItemWidth(430.0f);
+
+    pushTextSize(TEXT_BIG);
+    ImGui::TextUnformatted("tell the bank your card is locked");
+    popTextSize();
+    dimText("the staff cannot unlock a card until they know about it, so this");
+    dimText("message goes straight onto their screen");
+
+    spacerY(16.0f);
+
+    labelledInput("account number", "the number printed on your card", app.helpAccount, 24);
+    labelledInput("cnic number", "13 digits, this proves the account is yours",
+                  app.helpCnic, 20);
+    labelledInput("phone number", "the number the bank should call you on",
+                  app.helpPhone, 20);
+
+    sectionLabel("what happened");
+    ImGui::InputTextMultiline("##helpreason", app.helpReason, 200, ImVec2(430.0f, 80.0f));
+    dimText("for example, i forgot my pin and the machine blocked my card");
+
+    // a small live note about the account they typed, so the customer knows
+    // whether they are even on the right screen
+    int found = findAccountIndex(app.bank, trim(app.helpAccount));
+    if (found >= 0) {
+        Account a = app.bank.accounts[found];
+        bool locked = (a.status == "Frozen") || (a.wrongPinCount > 0);
+
+        spacerY(8.0f);
+        if (accountHasNewRequest(app.bank, a.accountNo)) {
+            ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_WARN, 1.0f));
+            ImGui::TextUnformatted("the bank already has a request for this account");
+            ImGui::PopStyleColor();
+        } else if (locked) {
+            ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_WARN, 1.0f));
+            ImGui::TextUnformatted("this card is locked, please send the message below");
+            ImGui::PopStyleColor();
+        } else {
+            ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_GOOD, 1.0f));
+            ImGui::TextUnformatted("this card is not locked, you can go back and sign in");
+            ImGui::PopStyleColor();
+        }
+    }
+
+    spacerY(14.0f);
+
+    if (bigButton("send this to the bank", 430.0f, 46.0f)) {
+        Result r = submitUnlockRequest(app.bank, app.helpAccount, app.helpCnic,
+                                       app.helpPhone, app.helpReason);
+        sayResult(app, r);
+
+        if (r.ok) {
+            clearText(app.helpCnic, 20);
+            clearText(app.helpPhone, 20);
+            clearText(app.helpReason, 200);
+            goToPage(app, PAGE_ATM_LOGIN);
+        }
+    }
+
+    spacerY(8.0f);
+    if (ghostButton("back to the card screen", 430.0f, 40.0f)) goToPage(app, PAGE_ATM_LOGIN);
+
+    spacerY(16.0f);
+    ImGui::Separator();
+    spacerY(8.0f);
+    sectionLabel("what happens after you send it");
+    dimText("1. the message is saved in requests.txt straight away");
+    dimText("2. the staff side shows an amber count on the unlock requests page");
+    dimText("3. a staff member checks your cnic, unlocks the card and calls you");
 
     ImGui::PopItemWidth();
     ImGui::EndGroup();

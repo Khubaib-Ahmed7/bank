@@ -18,14 +18,16 @@
 //   adminLogin           checks a staff username and password
 //   adminLogout          signs the staff member out
 //   currentAdminIndex    position of the signed in staff member, or minus one
+//   loggedInIsManager    true only when the signed in staff member is a manager
+//   managerOnly          refuses the action and logs it when a teller tries it
 //   openAccount          checks every field rule then creates the account
 //   updateAccountDetails edits phone, email and address of a customer
-//   closeAccount         closes an account after checking balance and loans
-//   setAccountFrozen     freezes or unfreezes one account
-//   unlockAccount        clears the wrong pin counter after an automatic lock
-//   resetCustomerPin     gives a customer a brand new pin
+//   closeAccount         manager only, closes an account after the safety checks
+//   setAccountFrozen     manager only, freezes or unfreezes one account
+//   unlockAccount        manager only, clears the lock after three wrong pins
+//   resetCustomerPin     manager only, gives a customer a brand new pin
 //   counterDeposit       cash deposit made at the bank counter
-//   counterWithdraw      cash withdrawal made at the bank counter
+//   counterWithdraw      cash withdrawal, a teller may only pay out so much
 //   createStaff          manager only, adds another staff login
 //   refillAtm            manager only, adds notes into the machine
 //   searchAccounts       applies the text and the tick box filters together
@@ -66,6 +68,12 @@ struct AccountFilter {
 Result adminLogin(Bank& bank, std::string username, std::string password);
 void adminLogout(Bank& bank);
 int currentAdminIndex(Bank& bank);
+
+// the one place that decides whether the signed in staff member is allowed to
+// do a risky action. every manager only function calls managerOnly first, and
+// the screen calls loggedInIsManager to grey the buttons out beforehand
+bool loggedInIsManager(Bank& bank);
+Result managerOnly(Bank& bank, std::string action);
 
 Result openAccount(Bank& bank, NewAccountForm form, std::string& createdAccountNo);
 Result updateAccountDetails(Bank& bank, std::string accountNo, std::string phone,

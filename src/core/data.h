@@ -17,6 +17,7 @@
 //   Loan         one loan application with its profit rate and instalments
 //   Admin        one bank staff member who can log into the admin side
 //   AuditEntry   one line of the audit log saying who did what and when
+//   SupportRequest  a message a locked out customer sends to the bank staff
 //   CashTray     how many notes of each value the atm is holding
 //   Result       the yes or no answer plus a message that our functions return
 //   Bank         the whole bank, all the lists plus the running id numbers
@@ -112,6 +113,22 @@ struct AuditEntry {
     std::string level;    // "Info", "Warning" or "Alert"
 };
 
+// one help message from a customer whose card got locked. the customer cannot
+// sign in any more, so this is the only way they can reach the bank from the
+// atm screen, and the staff side shows it as a waiting notification
+struct SupportRequest {
+    std::string id;
+    std::string accountNo;
+    std::string name;      // copied from the account so the staff list reads well
+    std::string phone;     // the number the customer wants to be called back on
+    std::string reason;    // why the card is locked, in the customer own words
+    std::string status;    // "New" or "Done"
+    std::string createdOn;
+    std::string handledBy;  // the staff username who dealt with it
+    std::string handledOn;
+    std::string reply;      // what the staff member did about it
+};
+
 // how many notes of each value are sitting inside the atm right now
 struct CashTray {
     int counts[NOTE_KINDS];
@@ -139,6 +156,7 @@ struct Bank {
     std::vector<Loan> loans;
     std::vector<Admin> admins;
     std::vector<AuditEntry> auditLog;
+    std::vector<SupportRequest> requests;
     CashTray cash;
 
     // running numbers so two records can never get the same id
@@ -146,6 +164,7 @@ struct Bank {
     long nextTransactionNumber;
     long nextLoanNumber;
     long nextAuditNumber;
+    long nextRequestNumber;
 
     // who is signed in at the moment, an empty text means nobody
     std::string loggedInAdmin;

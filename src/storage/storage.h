@@ -26,22 +26,27 @@
 //   lineToAdmin        reads one line back into a staff member
 //   auditToLine        packs one audit entry into a single line
 //   lineToAudit        reads one line back into an audit entry
+//   requestToLine      packs one customer help request into a single line
+//   lineToRequest      reads one line back into a help request
 //   loadBank           reads every data file at program start
 //   saveEverything     writes every data file back to the disk
 //   saveAccounts       writes only accounts.txt
 //   saveTransactions   writes only transactions.txt
 //   saveLoans          writes only loans.txt
 //   saveAdmins         writes only admins.txt
+//   saveRequests       writes only requests.txt
 //   saveCashTray       writes only cashtray.txt
 //   saveCounters       writes the next id numbers so ids never repeat
 //   findAccountIndex   position of one account in the list, or minus one
 //   findAdminIndex     position of one staff member, or minus one
 //   findLoanIndex      position of one loan, or minus one
+//   findRequestIndex   position of one help request, or minus one
 //   cnicAlreadyUsed    true when this cnic already has an open account
 //   newAccountNo       makes the next account number
 //   newTransactionId   makes the next transaction id
 //   newLoanId          makes the next loan id
 //   newAuditId         makes the next audit id
+//   newRequestId       makes the next help request id
 //   addAudit           writes one line into the audit log
 //   addTransaction     saves one money movement and returns it
 //   seedDemoData       builds a small demo bank on the very first run
@@ -72,6 +77,8 @@ std::string adminToLine(Admin a);
 bool lineToAdmin(std::string line, Admin& out);
 std::string auditToLine(AuditEntry e);
 bool lineToAudit(std::string line, AuditEntry& out);
+std::string requestToLine(SupportRequest r);
+bool lineToRequest(std::string line, SupportRequest& out);
 
 // loading and saving the whole bank
 void loadBank(Bank& bank);
@@ -80,6 +87,7 @@ void saveAccounts(Bank& bank);
 void saveTransactions(Bank& bank);
 void saveLoans(Bank& bank);
 void saveAdmins(Bank& bank);
+void saveRequests(Bank& bank);
 void saveCashTray(Bank& bank);
 void saveCounters(Bank& bank);
 
@@ -87,6 +95,7 @@ void saveCounters(Bank& bank);
 int findAccountIndex(Bank& bank, std::string accountNo);
 int findAdminIndex(Bank& bank, std::string username);
 int findLoanIndex(Bank& bank, std::string loanId);
+int findRequestIndex(Bank& bank, std::string requestId);
 bool cnicAlreadyUsed(Bank& bank, std::string cnic, std::string exceptAccountNo);
 
 // making new id numbers
@@ -94,6 +103,7 @@ std::string newAccountNo(Bank& bank);
 std::string newTransactionId(Bank& bank);
 std::string newLoanId(Bank& bank);
 std::string newAuditId(Bank& bank);
+std::string newRequestId(Bank& bank);
 
 // writing new records
 void addAudit(Bank& bank, std::string actor, std::string role,

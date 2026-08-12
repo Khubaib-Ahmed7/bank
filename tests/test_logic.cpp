@@ -28,6 +28,7 @@
 #include "bank/receipt.h"
 #include "bank/reports.h"
 #include "core/rules.h"
+#include "bank/support_ops.h"
 #include "storage/storage.h"
 
 static int passedCount = 0;
@@ -52,6 +53,7 @@ static Bank freshBank() {
     b.nextTransactionNumber = 1;
     b.nextLoanNumber = 1;
     b.nextAuditNumber = 1;
+    b.nextRequestNumber = 1;
     b.loggedInAdmin = "";
     b.loggedInAccount = "";
     b.otpCode = "";
@@ -123,14 +125,75 @@ int main() {
     check("a normal withdrawal works", counterWithdraw(bank, madeNo, "1000").ok, "");
     check("the balance is now 14000", bank.accounts[where].balance == 14000.0, "");
 
+    printf("\n== what a teller is not allowed to do\n");
+    adminLogin(bank, "teller", "teller123");
+    check("a teller cannot freeze an account", !setAccountFrozen(bank, madeNo, true).ok, "");
+    check("a teller cannot unlock a card", !unlockAccount(bank, madeNo).ok, "");
+    check("a teller cannot issue a new pin", !resetCustomerPin(bank, madeNo, "8462").ok, "");
+    check("a teller cannot close an account", !closeAccount(bank, madeNo).ok, "");
+    check("a teller cannot add staff",
+          !createStaff(bank, "newone", "New Person", "secret123", "Teller").ok, "");
+    check("a teller cannot refill the atm", !refillAtm(bank, 1000, 10).ok, "");
+    check("a teller can still take a deposit", counterDeposit(bank, madeNo, "1000").ok, "");
+    check("a teller can pay out a small amount", counterWithdraw(bank, madeNo, "1000").ok, "");
+    check("a teller cannot pay out more than the teller limit",
+          !counterWithdraw(bank, madeNo, "60000").ok, "");
+    check("the refusal was written into the audit log",
+          bank.auditLog[bank.auditLog.size() - 1].action == "DENIED",
+          bank.auditLog[bank.auditLog.size() - 1].action);
+
+    adminLogin(bank, "admin", "admin123");
+    counterDeposit(bank, madeNo, "60000");
+    check("a manager can pay out the same big amount",
+          counterWithdraw(bank, madeNo, "60000").ok, "");
+    check("a manager can freeze and unfreeze", setAccountFrozen(bank, madeNo, true).ok, "");
+    check("the account is frozen again",
+          bank.accounts[findAccountIndex(bank, madeNo)].status == "Frozen", "");
+    check("a manager can unfreeze it", setAccountFrozen(bank, madeNo, false).ok, "");
+
     printf("\n== the atm locks a card after 3 wrong pins\n");
     check("wrong pin one", !atmLogin(bank, madeNo, "1111").ok, "");
     check("wrong pin two", !atmLogin(bank, madeNo, "2222").ok, "");
     check("wrong pin three locks the card", !atmLogin(bank, madeNo, "3333").ok, "");
     check("the account is now frozen", bank.accounts[findAccountIndex(bank, madeNo)].status == "Frozen", "");
     check("even the right pin is refused while frozen", !atmLogin(bank, madeNo, "5678").ok, "");
+
+    printf("\n== the locked out customer asks the bank for help\n");
+    check("a wrong cnic is refused",
+          !submitUnlockRequest(bank, madeNo, "9999988888777", "03001112222", "help me").ok, "");
+    check("a bad phone number is refused",
+          !submitUnlockRequest(bank, madeNo, "1111122222333", "123", "help me").ok, "");
+    check("an account number that does not exist is refused",
+          !submitUnlockRequest(bank, "9999999999", "1111122222333", "03001112222", "help").ok, "");
+    check("a correct request reaches the bank",
+          submitUnlockRequest(bank, madeNo, "1111122222333", "03001112222",
+                              "i forgot my pin and the machine blocked my card").ok, "");
+    check("the staff side has one waiting request", newRequestCount(bank) == 1, "");
+    check("the same customer cannot send it twice",
+          !submitUnlockRequest(bank, madeNo, "1111122222333", "03001112222", "again").ok, "");
+
+    std::string requestId = bank.requests[0].id;
+    check("the request kept the customer name",
+          bank.requests[0].name == "Test User", bank.requests[0].name);
+    adminLogin(bank, "teller", "teller123");
+    check("a teller cannot answer an unlock request",
+          !resolveRequest(bank, requestId, true, "let them back in").ok, "");
+    check("the card is still locked after the teller tried",
+          bank.accounts[findAccountIndex(bank, madeNo)].status == "Frozen", "");
+
+    adminLogin(bank, "admin", "admin123");
+    check("a manager closes it and unlocks the card",
+          resolveRequest(bank, requestId, true, "checked the cnic and called back").ok, "");
+    check("nothing is waiting any more", newRequestCount(bank) == 0, "");
+    check("the same request cannot be closed twice",
+          !resolveRequest(bank, requestId, true, "again").ok, "");
+    check("the account is active again",
+          bank.accounts[findAccountIndex(bank, madeNo)].status == "Active", "");
+
     check("a staff member can unlock it", unlockAccount(bank, madeNo).ok, "");
     check("the customer can sign in again", atmLogin(bank, madeNo, "5678").ok, "");
+    check("a card that is not locked cannot ask for help",
+          !submitUnlockRequest(bank, madeNo, "1111122222333", "03001112222", "just asking").ok, "");
 
     printf("\n== the atm withdrawal rules\n");
     check("an amount that is not a multiple of 100 is refused", !atmWithdraw(bank, "1550").ok, "");
@@ -241,6 +304,7 @@ int main() {
     check("the accounts came back", second.accounts.size() == bank.accounts.size(), "");
     check("the transactions came back", second.transactions.size() == bank.transactions.size(), "");
     check("the loans came back", second.loans.size() == bank.loans.size(), "");
+    check("the help requests came back", second.requests.size() == bank.requests.size(), "");
     check("the balances survived",
           second.accounts[findAccountIndex(second, madeNo)].balance ==
               bank.accounts[findAccountIndex(bank, madeNo)].balance, "");

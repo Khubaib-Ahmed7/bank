@@ -26,6 +26,7 @@ set(BANK_SOURCES
     src/bank/admin_ops.cpp
     src/bank/atm_ops.cpp
     src/bank/loan_ops.cpp
+    src/bank/support_ops.cpp
     src/bank/reports.cpp
     src/bank/receipt.cpp
 )

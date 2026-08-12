@@ -22,22 +22,27 @@
 //   lineToAdmin        splits that line and fills a staff member
 //   auditToLine        puts the 7 audit fields into one line
 //   lineToAudit        splits that line and fills an audit entry
+//   requestToLine      puts the 10 help request fields into one line
+//   lineToRequest      splits that line and fills a help request
 //   loadBank           makes the folders then reads every data file
 //   saveEverything     calls all the save functions one by one
 //   saveAccounts       writes accounts.txt
 //   saveTransactions   writes transactions.txt
 //   saveLoans          writes loans.txt
 //   saveAdmins         writes admins.txt
+//   saveRequests       writes requests.txt
 //   saveCashTray       writes cashtray.txt
 //   saveCounters       writes counters.txt
 //   findAccountIndex   simple loop that compares the account numbers
 //   findAdminIndex     simple loop that compares the usernames
 //   findLoanIndex      simple loop that compares the loan ids
+//   findRequestIndex   simple loop that compares the request ids
 //   cnicAlreadyUsed    loop that protects the one cnic one account rule
 //   newAccountNo       builds the number and moves the counter forward
 //   newTransactionId   builds an id like TXN000042
 //   newLoanId          builds an id like LN0007
 //   newAuditId         builds an id like AUD000123
+//   newRequestId       builds an id like REQ0007
 //   addAudit           makes an audit entry and appends it to audit.txt
 //   addTransaction     makes a transaction row and saves it
 //   seedDemoData       creates the first staff, the atm cash and three customers
@@ -59,7 +64,9 @@ static const char* LOANS_HEADER =
     "id|accountNo|principal|ratePercent|months|outstanding|status|purpose|requestedOn|decidedOn|decidedBy";
 static const char* ADMINS_HEADER = "username|fullName|passSalt|passHash|role|createdOn|lastLogin";
 static const char* CASH_HEADER = "notes5000|notes1000|notes500|notes100";
-static const char* COUNTERS_HEADER = "nextAccount|nextTransaction|nextLoan|nextAudit";
+static const char* COUNTERS_HEADER = "nextAccount|nextTransaction|nextLoan|nextAudit|nextRequest";
+static const char* REQUESTS_HEADER =
+    "id|accountNo|name|phone|reason|status|createdOn|handledBy|handledOn|reply";
 static const char* AUDIT_HEADER = "id|stamp|actor|role|action|details|level";
 
 bool fileExists(std::string path) {
@@ -276,6 +283,38 @@ bool lineToAudit(std::string line, AuditEntry& out) {
     return out.id != "";
 }
 
+std::string requestToLine(SupportRequest r) {
+    std::vector<std::string> f;
+    f.push_back(safeField(r.id));
+    f.push_back(safeField(r.accountNo));
+    f.push_back(safeField(r.name));
+    f.push_back(safeField(r.phone));
+    f.push_back(safeField(r.reason));
+    f.push_back(safeField(r.status));
+    f.push_back(safeField(r.createdOn));
+    f.push_back(safeField(r.handledBy));
+    f.push_back(safeField(r.handledOn));
+    f.push_back(safeField(r.reply));
+    return joinParts(f, '|');
+}
+
+bool lineToRequest(std::string line, SupportRequest& out) {
+    std::vector<std::string> f = splitLine(line, '|');
+    if ((int)f.size() < 10) return false;
+
+    out.id = unsafeField(f[0]);
+    out.accountNo = unsafeField(f[1]);
+    out.name = unsafeField(f[2]);
+    out.phone = unsafeField(f[3]);
+    out.reason = unsafeField(f[4]);
+    out.status = unsafeField(f[5]);
+    out.createdOn = unsafeField(f[6]);
+    out.handledBy = unsafeField(f[7]);
+    out.handledOn = unsafeField(f[8]);
+    out.reply = unsafeField(f[9]);
+    return out.id != "";
+}
+
 void loadBank(Bank& bank) {
     makeFolder(bank.folder);
     makeFolder(bank.folder + "/receipts");
@@ -286,6 +325,7 @@ void loadBank(Bank& bank) {
     bank.loans.clear();
     bank.admins.clear();
     bank.auditLog.clear();
+    bank.requests.clear();
 
     // if there is no staff file then this computer has never run the program,
     // so later on we will build a small demo bank instead of an empty screen
@@ -321,6 +361,12 @@ void loadBank(Bank& bank) {
         if (lineToAudit(lines[i], e)) bank.auditLog.push_back(e);
     }
 
+    lines = readFileLines(bank.folder + "/requests.txt");
+    for (int i = 0; i < (int)lines.size(); i++) {
+        SupportRequest r;
+        if (lineToRequest(lines[i], r)) bank.requests.push_back(r);
+    }
+
     lines = readFileLines(bank.folder + "/cashtray.txt");
     if (lines.size() > 0) {
         std::vector<std::string> f = splitLine(lines[0], '|');
@@ -339,6 +385,9 @@ void loadBank(Bank& bank) {
             bank.nextLoanNumber = atol(f[2].c_str());
             bank.nextAuditNumber = atol(f[3].c_str());
         }
+        // the request counter was added later, so an older counters file has
+        // only four numbers and we simply keep the starting value for this one
+        if ((int)f.size() >= 5) bank.nextRequestNumber = atol(f[4].c_str());
     }
 
     // a damaged counters file could make us repeat ids, so we guard the values
@@ -346,6 +395,13 @@ void loadBank(Bank& bank) {
     if (bank.nextTransactionNumber < 1) bank.nextTransactionNumber = 1;
     if (bank.nextLoanNumber < 1) bank.nextLoanNumber = 1;
     if (bank.nextAuditNumber < 1) bank.nextAuditNumber = 1;
+    if (bank.nextRequestNumber < 1) bank.nextRequestNumber = 1;
+
+    // if an old counters file was written before this feature existed then the
+    // counter can be behind the requests we just read, so we push it past them
+    if (bank.nextRequestNumber <= (long)bank.requests.size()) {
+        bank.nextRequestNumber = (long)bank.requests.size() + 1;
+    }
 
     if (firstRun || bank.admins.size() == 0) {
         seedDemoData(bank);
@@ -385,6 +441,14 @@ void saveAdmins(Bank& bank) {
     writeFileLines(bank.folder + "/admins.txt", ADMINS_HEADER, lines);
 }
 
+void saveRequests(Bank& bank) {
+    std::vector<std::string> lines;
+    for (int i = 0; i < (int)bank.requests.size(); i++) {
+        lines.push_back(requestToLine(bank.requests[i]));
+    }
+    writeFileLines(bank.folder + "/requests.txt", REQUESTS_HEADER, lines);
+}
+
 void saveCashTray(Bank& bank) {
     std::vector<std::string> parts;
     for (int i = 0; i < NOTE_KINDS; i++) parts.push_back(std::to_string(bank.cash.counts[i]));
@@ -400,6 +464,7 @@ void saveCounters(Bank& bank) {
     parts.push_back(std::to_string(bank.nextTransactionNumber));
     parts.push_back(std::to_string(bank.nextLoanNumber));
     parts.push_back(std::to_string(bank.nextAuditNumber));
+    parts.push_back(std::to_string(bank.nextRequestNumber));
 
     std::vector<std::string> lines;
     lines.push_back(joinParts(parts, '|'));
@@ -411,6 +476,7 @@ void saveEverything(Bank& bank) {
     saveTransactions(bank);
     saveLoans(bank);
     saveAdmins(bank);
+    saveRequests(bank);
     saveCashTray(bank);
     saveCounters(bank);
 
@@ -439,6 +505,13 @@ int findAdminIndex(Bank& bank, std::string username) {
 int findLoanIndex(Bank& bank, std::string loanId) {
     for (int i = 0; i < (int)bank.loans.size(); i++) {
         if (bank.loans[i].id == loanId) return i;
+    }
+    return -1;
+}
+
+int findRequestIndex(Bank& bank, std::string requestId) {
+    for (int i = 0; i < (int)bank.requests.size(); i++) {
+        if (bank.requests[i].id == requestId) return i;
     }
     return -1;
 }
@@ -475,6 +548,12 @@ std::string newLoanId(Bank& bank) {
 std::string newAuditId(Bank& bank) {
     std::string id = makeId("AUD", 6, bank.nextAuditNumber);
     bank.nextAuditNumber++;
+    return id;
+}
+
+std::string newRequestId(Bank& bank) {
+    std::string id = makeId("REQ", 4, bank.nextRequestNumber);
+    bank.nextRequestNumber++;
     return id;
 }
 

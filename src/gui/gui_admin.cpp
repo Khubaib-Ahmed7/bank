@@ -18,6 +18,7 @@
 //   drawCounterDesk    deposit and withdraw money over the counter
 //   drawTransactions   every transaction in the bank with a search and a filter
 //   drawLoans          the waiting applications and the running loans
+//   drawRequests       the help messages sent by customers with a locked card
 //   drawAtmTray        how many notes the machine holds and the refill form
 //   drawStaff          the staff list and the add staff form for a manager
 //   drawAuditLog       every action anyone did, newest first
@@ -38,6 +39,7 @@
 #include "bank/receipt.h"
 #include "bank/reports.h"
 #include "core/rules.h"
+#include "bank/support_ops.h"
 #include "storage/storage.h"
 
 // the badge colour that goes with an account status word
@@ -124,6 +126,18 @@ static void drawDashboard(AppState& app) {
     spacerY(2.0f);
     ImGui::Separator();
     spacerY(2.0f);
+
+    // the locked out customers come first, they are stuck until someone acts
+    int lockedOut = newRequestCount(app.bank);
+    if (lockedOut > 0) {
+        ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_BAD, 1.0f));
+        ImGui::Text("%d customers are locked out and asking for help", lockedOut);
+        ImGui::PopStyleColor();
+        if (ghostButton("go to the unlock requests", -1.0f, 34.0f)) {
+            goToPage(app, PAGE_ADMIN_REQUESTS);
+        }
+        spacerY(2.0f);
+    }
 
     if (s.pendingLoans > 0) {
         ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_WARN, 1.0f));
@@ -335,6 +349,11 @@ static void drawAccounts(AppState& app) {
 
         float half = (ImGui::GetContentRegionAvail().x - 10.0f) / 2.0f;
 
+        // freezing, unlocking, closing and new pins are manager work, a teller
+        // sees the buttons greyed out so they know who to ask
+        bool isManager = loggedInIsManager(app.bank);
+        if (!isManager) ImGui::BeginDisabled();
+
         if (a.status == "Active") {
             if (dangerButton("freeze account", half, 36.0f)) {
                 sayResult(app, setAccountFrozen(app.bank, a.accountNo, true));
@@ -357,6 +376,9 @@ static void drawAccounts(AppState& app) {
         if (dangerButton("close this account", half, 36.0f)) {
             sayResult(app, closeAccount(app.bank, a.accountNo));
         }
+
+        if (!isManager) ImGui::EndDisabled();
+
         ImGui::SameLine();
         if (ghostButton("print a statement", half, 36.0f)) {
             std::vector<Transaction> rowsForSlip = miniStatement(app.bank, a.accountNo, 15);
@@ -369,12 +391,18 @@ static void drawAccounts(AppState& app) {
         spacerY(6.0f);
         ImGui::Separator();
         sectionLabel("give this customer a new pin");
-        labelledPassword("new pin", "4 digits, not an easy one", app.resetPinBox, 8);
 
-        if (bigButton("set the new pin", -1.0f, 36.0f)) {
-            Result r = resetCustomerPin(app.bank, a.accountNo, app.resetPinBox);
-            sayResult(app, r);
-            if (r.ok) clearText(app.resetPinBox, 8);
+        if (!isManager) {
+            dimText("freezing, unlocking, closing an account and issuing a new pin");
+            dimText("are manager actions, please ask your manager to do them");
+        } else {
+            labelledPassword("new pin", "4 digits, not an easy one", app.resetPinBox, 8);
+
+            if (bigButton("set the new pin", -1.0f, 36.0f)) {
+                Result r = resetCustomerPin(app.bank, a.accountNo, app.resetPinBox);
+                sayResult(app, r);
+                if (r.ok) clearText(app.resetPinBox, 8);
+            }
         }
     }
     endCardPanel();
@@ -539,6 +567,12 @@ static void drawCounterDesk(AppState& app) {
     ImGui::Separator();
     labelledInput("amount", "for example 5000 or 5000.50", app.counterAmount, 24);
 
+    // the teller cash limit is shown before they type, not only after a refusal
+    if (!loggedInIsManager(app.bank)) {
+        dimText("as a teller you may pay out up to " + formatMoney(tellerCashLimit()) +
+                " in one go, a bigger payout needs your manager");
+    }
+
     spacerY(8.0f);
     float half = (ImGui::GetContentRegionAvail().x - 10.0f) / 2.0f;
 
@@ -698,8 +732,7 @@ static void drawTransactions(AppState& app) {
 static void drawLoans(AppState& app) {
     pageTitle("loans", "look at the applications and the loans that are running");
 
-    int me = currentAdminIndex(app.bank);
-    bool isManager = (me >= 0 && app.bank.admins[me].role == "Manager");
+    bool isManager = loggedInIsManager(app.bank);
 
     float full = ImGui::GetContentRegionAvail().x;
     float tableWidth = full * 0.62f;
@@ -833,12 +866,172 @@ static void drawLoans(AppState& app) {
     endCardPanel();
 }
 
+static void drawRequests(AppState& app) {
+    pageTitle("unlock requests", "messages from customers whose card was locked at the atm");
+
+    int waiting = newRequestCount(app.bank);
+
+    drawCardPanel("requestbar", 0.0f, 92.0f);
+    if (waiting > 0) {
+        ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_WARN, 1.0f));
+        ImGui::Text("%d customers are waiting for someone to unlock their card", waiting);
+        ImGui::PopStyleColor();
+    } else {
+        ImGui::PushStyleColor(ImGuiCol_Text, hexColour(COL_GOOD, 1.0f));
+        ImGui::TextUnformatted("every request has been dealt with");
+        ImGui::PopStyleColor();
+    }
+
+    ImGui::Checkbox("show only the ones still waiting", &app.requestOnlyNew);
+    ImGui::SameLine();
+    dimText(std::to_string((int)app.bank.requests.size()) + " requests saved in requests.txt");
+    endCardPanel();
+
+    std::vector<SupportRequest> rows = listRequests(app.bank, app.requestOnlyNew);
+
+    float full = ImGui::GetContentRegionAvail().x;
+    float tableWidth = full * 0.60f;
+
+    drawCardPanel("requesttable", tableWidth, 0.0f);
+
+    if (rows.size() == 0) {
+        emptyState("no customer has asked for help");
+    } else if (ImGui::BeginTable("requests", 5,
+                                 ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
+                                 ImGuiTableFlags_ScrollY)) {
+        ImGui::TableSetupColumn("request", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+        ImGui::TableSetupColumn("account", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+        ImGui::TableSetupColumn("name");
+        ImGui::TableSetupColumn("when", ImGuiTableColumnFlags_WidthFixed, 180.0f);
+        ImGui::TableSetupColumn("status", ImGuiTableColumnFlags_WidthFixed, 90.0f);
+        ImGui::TableSetupScrollFreeze(0, 1);
+        ImGui::TableHeadersRow();
+
+        for (int i = 0; i < (int)rows.size(); i++) {
+            ImGui::TableNextRow();
+            ImGui::PushID(i);
+
+            ImGui::TableSetColumnIndex(0);
+            bool picked = (app.pickedRequest == rows[i].id);
+            if (ImGui::Selectable(rows[i].id.c_str(), picked,
+                                  ImGuiSelectableFlags_SpanAllColumns)) {
+                app.pickedRequest = rows[i].id;
+                clearText(app.requestReply, 120);
+            }
+
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(rows[i].accountNo.c_str());
+            ImGui::TableSetColumnIndex(2);
+            ImGui::TextUnformatted(rows[i].name.c_str());
+            ImGui::TableSetColumnIndex(3);
+            dimText(prettyStamp(rows[i].createdOn));
+            ImGui::TableSetColumnIndex(4);
+            badge(lower(rows[i].status), rows[i].status == "New" ? COL_WARN : COL_GOOD);
+
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    endCardPanel();
+
+    ImGui::SameLine();
+
+    drawCardPanel("requestdetail", 0.0f, 0.0f);
+
+    int pickedIndex = findRequestIndex(app.bank, app.pickedRequest);
+    if (pickedIndex < 0) {
+        emptyState("click any request on the left to open it");
+    } else {
+        SupportRequest r = app.bank.requests[pickedIndex];
+        int accountIndex = findAccountIndex(app.bank, r.accountNo);
+
+        pushTextSize(TEXT_TITLE);
+        ImGui::TextUnformatted(("request " + r.id).c_str());
+        popTextSize();
+
+        badge(lower(r.status), r.status == "New" ? COL_WARN : COL_GOOD);
+        ImGui::SameLine();
+        dimText("sent " + prettyStamp(r.createdOn));
+
+        spacerY(8.0f);
+        sectionLabel("who sent it");
+        ImGui::TextUnformatted(r.name.c_str());
+        dimText("account " + r.accountNo);
+        dimText("call back on " + r.phone);
+
+        if (accountIndex >= 0) {
+            Account a = app.bank.accounts[accountIndex];
+            dimText("cnic on file " + hideMiddle(a.cnic, 5, 2));
+
+            spacerY(4.0f);
+            badge(lower(a.status), statusColour(a.status));
+            if (a.wrongPinCount > 0) {
+                ImGui::SameLine();
+                badge(std::to_string(a.wrongPinCount) + " wrong pins", COL_WARN);
+            }
+        } else {
+            dimText("this account is no longer in the list");
+        }
+
+        spacerY(6.0f);
+        sectionLabel("what the customer wrote");
+        ImGui::TextWrapped("%s", r.reason.c_str());
+
+        spacerY(8.0f);
+        ImGui::Separator();
+
+        if (r.status != "New") {
+            sectionLabel("already dealt with");
+            dimText("closed by " + r.handledBy + " on " + prettyStamp(r.handledOn));
+            if (r.reply != "") ImGui::TextWrapped("%s", r.reply.c_str());
+        } else if (!loggedInIsManager(app.bank)) {
+            // a teller answers the phone and can read the message, but saying
+            // yes to it hands the card back, and that is a manager decision
+            sectionLabel("what happens next");
+            dimText("only a manager can answer an unlock request, please pass this");
+            dimText("one to your manager once you have spoken to the customer");
+        } else {
+            sectionLabel("what you did about it");
+            labelledInput("note for the record", "for example, checked the cnic and called back",
+                          app.requestReply, 120);
+
+            spacerY(6.0f);
+            if (bigButton("unlock the card and close this request", -1.0f, 42.0f)) {
+                Result done = resolveRequest(app.bank, r.id, true, app.requestReply);
+                sayResult(app, done);
+                if (done.ok) clearText(app.requestReply, 120);
+            }
+
+            if (ghostButton("close it without unlocking", -1.0f, 38.0f)) {
+                Result done = resolveRequest(app.bank, r.id, false, app.requestReply);
+                sayResult(app, done);
+                if (done.ok) clearText(app.requestReply, 120);
+            }
+
+            spacerY(6.0f);
+            if (ghostButton("open this customer in the accounts page", -1.0f, 34.0f)) {
+                app.pickedAccount = r.accountNo;
+                if (accountIndex >= 0) {
+                    copyText(app.editPhone, 20, app.bank.accounts[accountIndex].phone);
+                    copyText(app.editEmail, 64, app.bank.accounts[accountIndex].email);
+                    copyText(app.editAddress, 96, app.bank.accounts[accountIndex].address);
+                }
+                goToPage(app, PAGE_ADMIN_ACCOUNTS);
+            }
+
+            spacerY(6.0f);
+            dimText("please check the cnic and the phone number with the customer before");
+            dimText("you unlock a card, the request alone is not proof of who they are");
+        }
+    }
+    endCardPanel();
+}
+
 static void drawAtmTray(AppState& app) {
     pageTitle("atm cash tray", "the machine holds real notes, so a withdrawal can only happen "
                                "when the right notes are inside");
 
-    int me = currentAdminIndex(app.bank);
-    bool isManager = (me >= 0 && app.bank.admins[me].role == "Manager");
+    bool isManager = loggedInIsManager(app.bank);
 
     double total = totalCashInAtm(app.bank);
 
@@ -933,8 +1126,7 @@ static void drawAtmTray(AppState& app) {
 static void drawStaff(AppState& app) {
     pageTitle("staff", "the people who can sign into the administration side");
 
-    int me = currentAdminIndex(app.bank);
-    bool isManager = (me >= 0 && app.bank.admins[me].role == "Manager");
+    bool isManager = loggedInIsManager(app.bank);
 
     float full = ImGui::GetContentRegionAvail().x;
     float tableWidth = full * 0.60f;
@@ -977,10 +1169,12 @@ static void drawStaff(AppState& app) {
     spacerY(10.0f);
     ImGui::Separator();
     sectionLabel("what each role can do");
-    dimText("manager, everything including adding staff, approving loans, refilling the");
-    dimText("atm and running the savings profit");
-    dimText("teller, the everyday counter work like opening accounts, deposits and");
-    dimText("withdrawals, but no manager only actions");
+    dimText("manager, everything, and only a manager may freeze or close an account,");
+    dimText("unlock a card, issue a new pin, answer an unlock request, add staff,");
+    dimText("approve loans, refill the atm, run the profit, export the report or");
+    dimText("read this audit log");
+    dimText("teller, the everyday counter work, opening accounts, editing contact");
+    dimText("details, deposits and withdrawals up to " + formatMoney(tellerCashLimit()) + " at a time");
     endCardPanel();
 
     ImGui::SameLine();
@@ -1024,6 +1218,15 @@ static void drawStaff(AppState& app) {
 
 static void drawAuditLog(AppState& app) {
     pageTitle("audit log", "every login, every change and every decision, newest first");
+
+    // the audit log is how the bank watches its own staff, so a teller must not
+    // be able to read who was watched for what
+    if (!loggedInIsManager(app.bank)) {
+        drawCardPanel("auditlocked", 0.0f, 0.0f);
+        emptyState("only a manager can read the audit log");
+        endCardPanel();
+        return;
+    }
 
     drawCardPanel("auditfilter", 0.0f, 92.0f);
     ImGui::SetNextItemWidth(470.0f);
@@ -1090,8 +1293,7 @@ static void drawAuditLog(AppState& app) {
 static void drawReports(AppState& app) {
     BankSummary s = makeSummary(app.bank);
 
-    int me = currentAdminIndex(app.bank);
-    bool isManager = (me >= 0 && app.bank.admins[me].role == "Manager");
+    bool isManager = loggedInIsManager(app.bank);
 
     pageTitle("reports", "the whole bank in numbers, and the monthly savings profit run");
 
@@ -1135,7 +1337,12 @@ static void drawReports(AppState& app) {
     }
 
     spacerY(10.0f);
-    if (bigButton("save this report as a text file", -1.0f, 42.0f)) {
+
+    // a teller may look at the numbers on the screen, but carrying the whole
+    // bank out of the building as a file is a manager decision
+    if (!isManager) {
+        dimText("only a manager can export the bank report to a file");
+    } else if (bigButton("save this report as a text file", -1.0f, 42.0f)) {
         std::string path = exportReportFile(app.bank);
         if (path == "") sayMessage(app, "the report file could not be written", false);
         else sayMessage(app, "report saved to " + path, true);
@@ -1190,9 +1397,9 @@ static void drawReports(AppState& app) {
 
     spacerY(10.0f);
     sectionLabel("where the files are kept");
-    dimText("accounts.txt, transactions.txt, loans.txt, admins.txt, cashtray.txt,");
-    dimText("counters.txt and audit.txt all live inside the data folder, and the");
-    dimText("receipts and reports folders hold the printed slips.");
+    dimText("accounts.txt, transactions.txt, loans.txt, admins.txt, requests.txt,");
+    dimText("cashtray.txt, counters.txt and audit.txt all live inside the data folder,");
+    dimText("and the receipts and reports folders hold the printed slips.");
     endCardPanel();
 }
 
@@ -1203,6 +1410,7 @@ void drawAdminArea(AppState& app) {
     else if (app.page == PAGE_ADMIN_COUNTER) drawCounterDesk(app);
     else if (app.page == PAGE_ADMIN_TRANSACTIONS) drawTransactions(app);
     else if (app.page == PAGE_ADMIN_LOANS) drawLoans(app);
+    else if (app.page == PAGE_ADMIN_REQUESTS) drawRequests(app);
     else if (app.page == PAGE_ADMIN_ATM) drawAtmTray(app);
     else if (app.page == PAGE_ADMIN_STAFF) drawStaff(app);
     else if (app.page == PAGE_ADMIN_AUDIT) drawAuditLog(app);

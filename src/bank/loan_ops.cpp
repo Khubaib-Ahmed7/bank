@@ -128,9 +128,8 @@ Result requestLoan(Bank& bank, std::string accountNo, std::string typedAmount,
 }
 
 Result approveLoan(Bank& bank, std::string loanId) {
-    int me = currentAdminIndex(bank);
-    if (me < 0) return bad("please sign in first");
-    if (bank.admins[me].role != "Manager") return bad("only a manager can approve a loan");
+    Result allowed = managerOnly(bank, "approve a loan");
+    if (!allowed.ok) return allowed;
 
     int loanIndex = findLoanIndex(bank, loanId);
     if (loanIndex < 0) return bad("that loan id does not exist");
@@ -162,9 +161,8 @@ Result approveLoan(Bank& bank, std::string loanId) {
 }
 
 Result rejectLoan(Bank& bank, std::string loanId, std::string reason) {
-    int me = currentAdminIndex(bank);
-    if (me < 0) return bad("please sign in first");
-    if (bank.admins[me].role != "Manager") return bad("only a manager can reject a loan");
+    Result allowed = managerOnly(bank, "reject a loan");
+    if (!allowed.ok) return allowed;
 
     int loanIndex = findLoanIndex(bank, loanId);
     if (loanIndex < 0) return bad("that loan id does not exist");

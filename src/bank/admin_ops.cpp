@@ -13,12 +13,14 @@
 //   currentAdminIndex    looks the remembered username up in the list
 //   openAccount          runs all the field rules then makes the account
 //   updateAccountDetails edits only the contact fields of a customer
-//   closeAccount         refuses while money or an unpaid loan is still there
-//   setAccountFrozen     switches the status between active and frozen
-//   unlockAccount        clears the wrong pin counter and makes it active
-//   resetCustomerPin     makes a new salt and a new hash for the pin
+//   loggedInIsManager    true when the signed in staff member is a manager
+//   managerOnly          the one gate every manager only function goes through
+//   closeAccount         manager only, refuses while money or a loan is there
+//   setAccountFrozen     manager only, switches between active and frozen
+//   unlockAccount        manager only, clears the wrong pin lock
+//   resetCustomerPin     manager only, makes a new salt and hash for the pin
 //   counterDeposit       adds cash at the counter and records the transaction
-//   counterWithdraw      pays cash out while keeping the minimum balance
+//   counterWithdraw      pays cash out, a teller is capped at the teller limit
 //   createStaff          manager only, adds a new staff login
 //   refillAtm            manager only, adds notes into the machine
 //   searchAccounts       loops the accounts and keeps the ones that match
@@ -64,6 +66,23 @@ void adminLogout(Bank& bank) {
 int currentAdminIndex(Bank& bank) {
     if (bank.loggedInAdmin == "") return -1;
     return findAdminIndex(bank, bank.loggedInAdmin);
+}
+
+bool loggedInIsManager(Bank& bank) {
+    int me = currentAdminIndex(bank);
+    if (me < 0) return false;
+    return bank.admins[me].role == "Manager";
+}
+
+Result managerOnly(Bank& bank, std::string action) {
+    if (currentAdminIndex(bank) < 0) return bad("please sign in first");
+    if (loggedInIsManager(bank)) return good("");
+
+    // a teller reaching for a manager action is worth writing down, it is
+    // exactly the kind of thing the audit log exists for
+    addAudit(bank, bank.loggedInAdmin, "admin", "DENIED",
+             "a teller tried to " + action, "Warning");
+    return bad("only a manager can " + action + ", please ask your manager");
 }
 
 Result openAccount(Bank& bank, NewAccountForm form, std::string& createdAccountNo) {
@@ -170,7 +189,8 @@ Result updateAccountDetails(Bank& bank, std::string accountNo, std::string phone
 }
 
 Result closeAccount(Bank& bank, std::string accountNo) {
-    if (currentAdminIndex(bank) < 0) return bad("please sign in first");
+    Result allowed = managerOnly(bank, "close a customer account");
+    if (!allowed.ok) return allowed;
 
     int index = findAccountIndex(bank, accountNo);
     if (index < 0) return bad("that account number does not exist");
@@ -198,7 +218,8 @@ Result closeAccount(Bank& bank, std::string accountNo) {
 }
 
 Result setAccountFrozen(Bank& bank, std::string accountNo, bool freeze) {
-    if (currentAdminIndex(bank) < 0) return bad("please sign in first");
+    Result allowed = managerOnly(bank, freeze ? "freeze an account" : "unfreeze an account");
+    if (!allowed.ok) return allowed;
 
     int index = findAccountIndex(bank, accountNo);
     if (index < 0) return bad("that account number does not exist");
@@ -220,7 +241,8 @@ Result setAccountFrozen(Bank& bank, std::string accountNo, bool freeze) {
 }
 
 Result unlockAccount(Bank& bank, std::string accountNo) {
-    if (currentAdminIndex(bank) < 0) return bad("please sign in first");
+    Result allowed = managerOnly(bank, "unlock a locked card");
+    if (!allowed.ok) return allowed;
 
     int index = findAccountIndex(bank, accountNo);
     if (index < 0) return bad("that account number does not exist");
@@ -235,7 +257,9 @@ Result unlockAccount(Bank& bank, std::string accountNo) {
 }
 
 Result resetCustomerPin(Bank& bank, std::string accountNo, std::string newPin) {
-    if (currentAdminIndex(bank) < 0) return bad("please sign in first");
+    // a new pin is the keys to the money, so it is a manager decision
+    Result allowed = managerOnly(bank, "give a customer a new pin");
+    if (!allowed.ok) return allowed;
 
     int index = findAccountIndex(bank, accountNo);
     if (index < 0) return bad("that account number does not exist");
@@ -294,6 +318,16 @@ Result counterWithdraw(Bank& bank, std::string accountNo, std::string typedAmoun
     Result check = checkAmount(typedAmount, amount);
     if (!check.ok) return check;
 
+    // a teller may only hand over so much cash in one go, a bigger payout has
+    // to be done by the manager
+    if (!loggedInIsManager(bank) && amount > tellerCashLimit()) {
+        addAudit(bank, bank.loggedInAdmin, "admin", "DENIED",
+                 "a teller tried to pay out " + formatMoney(amount) + " over the counter",
+                 "Warning");
+        return bad("a teller can only pay out " + formatMoney(tellerCashLimit()) +
+                   " at a time, please ask your manager for a bigger amount");
+    }
+
     double keep = minimumBalance(bank.accounts[index].type);
     double spendable = bank.accounts[index].balance - keep;
     if (spendable < 0) spendable = 0;
@@ -316,9 +350,8 @@ Result counterWithdraw(Bank& bank, std::string accountNo, std::string typedAmoun
 
 Result createStaff(Bank& bank, std::string username, std::string fullName,
                    std::string password, std::string role) {
-    int me = currentAdminIndex(bank);
-    if (me < 0) return bad("please sign in first");
-    if (bank.admins[me].role != "Manager") return bad("only a manager can add new staff");
+    Result allowed = managerOnly(bank, "add a new staff login");
+    if (!allowed.ok) return allowed;
 
     std::string cleanUser = lower(trim(username));
     if ((int)cleanUser.size() < 3) return bad("username must be at least 3 characters");
@@ -346,9 +379,8 @@ Result createStaff(Bank& bank, std::string username, std::string fullName,
 }
 
 Result refillAtm(Bank& bank, int noteValue, int howMany) {
-    int me = currentAdminIndex(bank);
-    if (me < 0) return bad("please sign in first");
-    if (bank.admins[me].role != "Manager") return bad("only a manager can refill the atm");
+    Result allowed = managerOnly(bank, "refill the atm");
+    if (!allowed.ok) return allowed;
     if (howMany <= 0) return bad("please enter how many notes to add");
     if (howMany > 5000) return bad("that is too many notes for one refill");
 
