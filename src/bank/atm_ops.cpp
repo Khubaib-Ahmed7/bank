@@ -19,10 +19,6 @@
 //   canAtmPay            checks the plan really covers the whole amount
 //   atmWithdraw          all five checks then the notes and the receipt
 //   atmDeposit           adds the money and puts the notes into the machine
-//   startTransfer        checks both accounts and makes an otp for big amounts
-//   confirmTransfer      checks the otp then moves the money between accounts
-//   cancelTransfer       clears the waiting transfer and the otp
-//   otpSecondsLeft       compares the clock with the time the otp was made
 //   otpTriesLeft         three tries minus the wrong ones so far
 //   changeCustomerPin    checks the old pin then saves a new salt and hash
 //   miniStatement        walks the list backwards and keeps the newest rows
@@ -57,7 +53,7 @@ Result atmLogin(Bank& bank, std::string accountNo, std::string pin) {
     }
 
     if (bank.accounts[index].status == "Closed") {
-        return bad("this account is closed, please visit the bank");
+        return bad("this account is closeed, please visit the bank");
     }
 
     if (bank.accounts[index].status == "Frozen") {
