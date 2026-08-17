@@ -82,7 +82,7 @@ Result managerOnly(Bank& bank, std::string action) {
     // exactly the kind of thing the audit log exists for
     addAudit(bank, bank.loggedInAdmin, "admin", "DENIED",
              "a teller tried to " + action, "Warning");
-    return bad("only a manager can " + action + ", please ask your manager");
+    return bad("only a manager can " + action + ", please ask your manager!");
 }
 
 Result openAccount(Bank& bank, NewAccountForm form, std::string& createdAccountNo) {
@@ -194,7 +194,7 @@ Result closeAccount(Bank& bank, std::string accountNo) {
 
     int index = findAccountIndex(bank, accountNo);
     if (index < 0) return bad("that account number does not exist");
-    if (bank.accounts[index].status == "Closed") return bad("this account is already closed");
+    if (bank.accounts[index].status == "Closed") return bad("this account is already closed.");
 
     // a bank cannot close an account while it still holds customer money
     if (bank.accounts[index].balance > 0) {
@@ -280,10 +280,10 @@ Result resetCustomerPin(Bank& bank, std::string accountNo, std::string newPin) {
 }
 
 Result counterDeposit(Bank& bank, std::string accountNo, std::string typedAmount) {
-    if (currentAdminIndex(bank) < 0) return bad("please sign in first");
+    if (currentAdminIndex(bank) < 0) return bad("please sign in first.");
 
     int index = findAccountIndex(bank, accountNo);
-    if (index < 0) return bad("that account number does not exist");
+    if (index < 0) return bad("that account number does not exist!");
     if (!isAccountUsable(bank.accounts[index])) {
         return bad("this account is " + lower(bank.accounts[index].status) +
                    " so money cannot move");
